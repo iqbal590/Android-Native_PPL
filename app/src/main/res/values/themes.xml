@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base application theme menggunakan MaterialComponents agar kompatibel dengan Button modern -->
+    <style name="Theme.Skripsi_iqbal" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <!-- Primary brand color. -->
+        <item name="colorPrimary">#2C3E50</item>
+        <item name="colorPrimaryVariant">#1A252F</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+
+        <!-- Secondary brand color. -->
+        <item name="colorSecondary">#2980B9</item>
+        <item name="colorSecondaryVariant">#3498DB</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+
+        <!-- Status bar color. -->
+        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+
+        <!-- Background color aplikasi -->
+        <item name="android:windowBackground">#F5F6FA</item>
+    </style>
+</resources>
