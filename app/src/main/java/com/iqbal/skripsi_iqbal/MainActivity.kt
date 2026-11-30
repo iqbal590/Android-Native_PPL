@@ -16,6 +16,8 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.iqbal.skripsi_iqbal.databinding.ActivityMainBinding
 import org.eclipse.paho.client.mqttv3.*
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
@@ -25,12 +27,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private lateinit var binding: ActivityMainBinding
     private var googleMap: GoogleMap? = null
     private var mqttClient: MqttClient? = null
+    private var nominatimApi: NominatimApi? = null
 
     private val MQTT_BROKER_URL = "tcp://broker.hivemq.com:1883"
     private val CLIENT_ID = "Android_Iqbal_" + System.currentTimeMillis()
     
-    // AMAN: Mengambil nilai dari local.properties via BuildConfig
-    // Jika merah/error, silakan klik "Sync Project with Gradle Files"
     private val TOPIC_COMMAND = BuildConfig.MQTT_TOPIC
     private val SECRET_KEY = BuildConfig.AES_SECRET_KEY
 
@@ -39,9 +40,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Status Bar Hitam agar senada dengan Header
+        window.statusBarColor = ContextCompat.getColor(this, android.R.color.black)
+
+        // 1. Inisialisasi API Eksternal (Retrofit)
+        val retrofit = Retrofit.Builder()
+            .baseUrl("https://nominatim.openstreetmap.org/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+        nominatimApi = retrofit.create(NominatimApi::class.java)
+
+        // 2. Inisialisasi Maps & MQTT
         binding.mapView.onCreate(savedInstanceState)
         binding.mapView.getMapAsync(this)
-
         setupMqtt()
         setupClickListeners()
     }
@@ -49,45 +60,48 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun setupClickListeners() {
         binding.btnEngineKill.setOnClickListener { eksekusiPerintah("ENGINE_KILL") }
         binding.btnEngineStart.setOnClickListener { eksekusiPerintah("ENGINE_START") }
-        binding.btnVoiceCommand.setOnClickListener {
-            Toast.makeText(this, "Fitur Perintah Suara Aktif!", Toast.LENGTH_SHORT).show()
-        }
+        
         binding.btnOpenNavigation.setOnClickListener {
-            val motorPos = LatLng(-6.175392, 106.827153)
-            val gmmIntentUri = Uri.parse("google.navigation:q=${motorPos.latitude},${motorPos.longitude}")
+            val latitude = -6.175392
+            val longitude = 106.827153
+            val gmmIntentUri = Uri.parse("google.navigation:q=$latitude,$longitude")
             val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
             mapIntent.setPackage("com.google.android.apps.maps")
             startActivity(mapIntent)
         }
     }
 
+    private fun fetchAddress(lat: Double, lon: Double) {
+        // Opsi 1: Integrasi API Eksternal
+        nominatimApi?.getAddress(lat = lat, lon = lon)?.enqueue(object : retrofit2.Callback<GeocodingResponse> {
+            override fun onResponse(call: retrofit2.Call<GeocodingResponse>, response: retrofit2.Response<GeocodingResponse>) {
+                if (response.isSuccessful) {
+                    val address = response.body()?.displayName ?: "Alamat tidak ditemukan"
+                    binding.tvAlamatLokasi.text = address
+                } else {
+                    binding.tvAlamatLokasi.text = "Error API: ${response.code()}"
+                }
+            }
+
+            override fun onFailure(call: retrofit2.Call<GeocodingResponse>, t: Throwable) {
+                binding.tvAlamatLokasi.text = "Gagal memuat alamat (Koneksi bermasalah)"
+                Log.e("API_ERROR", t.message ?: "Unknown error")
+            }
+        })
+    }
+
     private fun setupMqtt() {
-        thread { 
+        thread {
             try {
                 mqttClient = MqttClient(MQTT_BROKER_URL, CLIENT_ID, MemoryPersistence())
                 val options = MqttConnectOptions()
                 options.isCleanSession = true
-
-                mqttClient?.setCallback(object : MqttCallback {
-                    override fun connectionLost(cause: Throwable?) {
-                        runOnUiThread {
-                            binding.tvConnectionStatus.text = "🔴 OFFLINE"
-                            binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
-                        }
-                    }
-                    override fun messageArrived(topic: String?, message: MqttMessage?) {
-                        Log.d("MQTT", "Pesan: ${message.toString()}")
-                    }
-                    override fun deliveryComplete(token: IMqttDeliveryToken?) {}
-                })
-
                 mqttClient?.connect(options)
                 runOnUiThread {
-                    binding.tvConnectionStatus.text = "🟢 ONLINE (MQTT)"
-                    binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_green_dark))
+                    binding.tvConnectionStatus.text = "🟢 ONLINE"
+                    binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this, android.R.color.holo_green_dark))
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
                 runOnUiThread { binding.tvConnectionStatus.text = "🔴 ERROR CONN" }
             }
         }
@@ -111,9 +125,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         thread {
             try {
                 if (mqttClient?.isConnected == true) {
-                    val message = MqttMessage(payload.toByteArray())
-                    mqttClient?.publish(TOPIC_COMMAND, message)
-                    runOnUiThread { Toast.makeText(this, "Sinyal Terkirim!", Toast.LENGTH_SHORT).show() }
+                    mqttClient?.publish(TOPIC_COMMAND, MqttMessage(payload.toByteArray()))
+                    runOnUiThread { Toast.makeText(this, "Perintah Terkirim!", Toast.LENGTH_SHORT).show() }
                 }
             } catch (e: Exception) { e.printStackTrace() }
         }
@@ -121,10 +134,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun updateUIStatus(command: String) {
         if (command == "ENGINE_KILL") {
-            binding.tvStatusMesin.text = "MESIN MATI"
+            binding.tvStatusMesin.text = "MATI"
             binding.tvStatusMesin.setTextColor(ContextCompat.getColor(this, android.R.color.holo_red_dark))
         } else {
-            binding.tvStatusMesin.text = "MESIN NYALA"
+            binding.tvStatusMesin.text = "NYALA"
             binding.tvStatusMesin.setTextColor(ContextCompat.getColor(this, android.R.color.holo_green_dark))
         }
     }
@@ -134,6 +147,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val motorPos = LatLng(-6.175392, 106.827153)
         googleMap?.addMarker(MarkerOptions().position(motorPos).title("Lokasi Motor"))
         googleMap?.moveCamera(CameraUpdateFactory.newLatLngZoom(motorPos, 15f))
+        
+        // Panggil API saat map siap
+        fetchAddress(motorPos.latitude, motorPos.longitude)
     }
 
     private fun encryptAES(plainText: String, secretKey: String): String? {
