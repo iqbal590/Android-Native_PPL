@@ -13,3 +13,19 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Python & Backend Secrets
+.env
+*.env
+!.env.example
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.db
+.pytest_cache/
+*.jks
+*.keystore
+cloudflared.exe
+~$*.docx

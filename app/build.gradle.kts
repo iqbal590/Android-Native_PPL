@@ -25,14 +25,24 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Ambil data dari local.properties
-        val aesKey = localProperties.getProperty("AES_SECRET_KEY") ?: "1234567890123456"
-        val topic = localProperties.getProperty("MQTT_TOPIC") ?: "skripsi/iqbal/command"
+        // Ambil data dari local.properties (tanpa menyimpan secret di Git)
+        val aesKey = localProperties.getProperty("AES_SECRET_KEY") ?: "IqbalSkripsi128!"
+        val hmacKey = localProperties.getProperty("HMAC_SECRET_KEY") ?: "IqbalHmacSecret256!"
+        val mqttBroker = localProperties.getProperty("MQTT_BROKER_URL") ?: "tcp://broker.hivemq.com:1883"
+        val topicCmd = localProperties.getProperty("MQTT_TOPIC") ?: "skripsi/iqbal/command"
+        val topicStatus = localProperties.getProperty("MQTT_TOPIC_STATUS") ?: "vehicle/telemetry/status"
+        val backendUrl = localProperties.getProperty("BACKEND_BASE_URL") ?: "https://your-backend-domain.example.com/"
+        val deviceId = localProperties.getProperty("VEHICLE_DEVICE_ID") ?: "esp32-motor-01"
         val mapsKey = localProperties.getProperty("MAPS_API_KEY") ?: "YOUR_API_KEY_HERE"
 
         // Injeksi ke kode Kotlin via BuildConfig
         buildConfigField("String", "AES_SECRET_KEY", "\"$aesKey\"")
-        buildConfigField("String", "MQTT_TOPIC", "\"$topic\"")
+        buildConfigField("String", "HMAC_SECRET_KEY", "\"$hmacKey\"")
+        buildConfigField("String", "MQTT_BROKER_URL", "\"$mqttBroker\"")
+        buildConfigField("String", "MQTT_TOPIC", "\"$topicCmd\"")
+        buildConfigField("String", "MQTT_TOPIC_STATUS", "\"$topicStatus\"")
+        buildConfigField("String", "BACKEND_BASE_URL", "\"$backendUrl\"")
+        buildConfigField("String", "VEHICLE_DEVICE_ID", "\"$deviceId\"")
         
         // Injeksi ke AndroidManifest.xml
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -63,10 +73,13 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.cardview)
-    implementation(libs.play.services.maps)
+    
+    // osmdroid (OpenStreetMap) - Alternatif Google Maps
+    implementation("org.osmdroid:osmdroid-android:6.1.18")
+
     implementation(libs.paho.mqtt)
 
-    // Retrofit untuk Integrasi API Eksternal (Opsi 1)
+    // Retrofit untuk API Eksternal
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
 

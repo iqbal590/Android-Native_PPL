@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Vehicle Security IoT — Live Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .actions { display: flex; gap: 10px; align-items: center; }
+    a.btn, button.btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn.purple { background: #7e22ce; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .metric-label { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .metric-val { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ok { background: rgba(34,197,94,0.18); color: var(--green); }
+    .danger { background: rgba(239,68,68,0.18); color: var(--red); }
+    .warn { background: rgba(245,158,11,0.18); color: var(--amber); }
+    .info { background: rgba(56,189,248,0.18); color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    canvas { width: 100%; height: 180px; background: #0b1220; border-radius: 8px; }
+    h2 { margin: 0 0 12px 0; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Smart Vehicle Security IoT — Live Monitoring</h1>
+        <div class="subtitle">ESP32 (SW-420 &amp; Relay GPIO 26) • MQTT AES-128-CBC + HMAC-SHA-256 • Gemini AI Proxy</div>
+      </div>
+      <div class="actions">
+        <span id="liveBadge" class="badge ok">LIVE (3s)</span>
+        <button class="btn purple" onclick="triggerAi()">🤖 Uji Analisis AI</button>
+        <a class="btn" href="/docs" target="_blank">Swagger API (/docs)</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="metric-label">Perangkat Terdaftar</div>
+        <div id="mDevices" class="metric-val">0</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Total Telemetri</div>
+        <div id="mTelemetry" class="metric-val">0</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Insiden Keamanan / Anomali</div>
+        <div id="mSecurity" class="metric-val">0</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Antrean Arsip (Processed)</div>
+        <div id="mQueue" class="metric-val">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Status Perangkat &amp; Sensor Terbaru</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Device ID</th>
+            <th>Plat</th>
+            <th>Firmware</th>
+            <th>Relay / Mesin</th>
+            <th>Getaran SW-420</th>
+            <th>Baterai / RSSI</th>
+            <th>Status Token</th>
+          </tr>
+        </thead>
+        <tbody id="devicesBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <h2>Grafik Real-Time Sensor Getar SW-420 (20 Pembacaan Terakhir)</h2>
+      <canvas id="vibeChart" width="900" height="180"></canvas>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h2>Log Keamanan &amp; Anomali Terbaru</h2>
+        <table>
+          <thead><tr><th>Waktu</th><th>Device</th><th>Tipe</th><th>Ringkasan</th></tr></thead>
+          <tbody id="secBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Riwayat Analisis AI &amp; Human-in-the-Loop</h2>
+        <table>
+          <thead><tr><th>Device</th><th>Risiko</th><th>Aksi &amp; Keputusan</th><th>Penjelasan</th></tr></thead>
+          <tbody id="aiBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let firstDeviceId = 'esp32-motor-01';
+
+    function riskBadge(risk) {
+      if (risk === 'CRITICAL' || risk === 'HIGH') return `<span class="badge danger">${risk}</span>`;
+      if (risk === 'MEDIUM') return `<span class="badge warn">${risk}</span>`;
+      return `<span class="badge ok">${risk}</span>`;
+    }
+
+    function drawChart(points) {
+      const canvas = document.getElementById('vibeChart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Threshold line at 1800 / 4095
+      const yThresh = h - (1800 / 4095) * (h - 24) - 12;
+      ctx.strokeStyle = 'rgba(239,68,68,0.45)';
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, yThresh);
+      ctx.lineTo(w, yThresh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Ambang Alarm SW-420 (1800)', 10, yThresh - 5);
+
+      if (!points || points.length === 0) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('Belum ada data telemetri...', 20, h / 2);
+        return;
+      }
+
+      const ordered = [...points].reverse();
+      const stepX = ordered.length > 1 ? (w - 40) / (ordered.length - 1) : 0;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ordered.forEach((p, idx) => {
+        const x = 20 + idx * stepX;
+        const y = h - (p.vibration_raw / 4095) * (h - 24) - 12;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ordered.forEach((p, idx) => {
+        const x = 20 + idx * stepX;
+        const y = h - (p.vibration_raw / 4095) * (h - 24) - 12;
+        ctx.fillStyle = p.vibration_raw >= 1800 ? '#ef4444' : '#22c55e';
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/api/v1/dashboard/overview');
+        const data = await res.json();
+
+        document.getElementById('mDevices').textContent = data.summary.total_devices;
+        document.getElementById('mTelemetry').textContent = data.summary.total_telemetry;
+        document.getElementById('mSecurity').textContent = data.summary.total_security_events;
+        document.getElementById('mQueue').textContent = `${data.summary.archive_queue_processed}`;
+
+        if (data.devices.length > 0) firstDeviceId = data.devices[0].device_id;
+
+        document.getElementById('devicesBody').innerHTML = data.devices.map(d => {
+          const lt = d.latest_telemetry;
+          const engineBadge = d.relay_state === 'OFF'
+            ? '<span class="badge danger">MATI (Relay OFF)</span>'
+            : '<span class="badge ok">NYALA (Relay ON)</span>';
+          const vibeTxt = lt ? `${lt.vibration_raw} ${lt.vibration_detected ? '⚠️' : '✅'}` : '-';
+          const powerTxt = lt ? `${lt.battery_mv} mV / ${lt.rssi_dbm} dBm` : '-';
+          const tokBadge = d.is_revoked
+            ? '<span class="badge danger">REVOKED</span>'
+            : '<span class="badge ok">AKTIF</span>';
+          return `<tr>
+            <td><strong>${d.device_id}</strong><br><small style="color:#94a3b8">${d.device_name}</small></td>
+            <td>${d.vehicle_plate || '-'}</td>
+            <td>${d.firmware_version}</td>
+            <td>${engineBadge}</td>
+            <td>${vibeTxt}</td>
+            <td>${powerTxt}</td>
+            <td>${tokBadge}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="7" style="color:#94a3b8">Belum ada perangkat terdaftar.</td></tr>';
+
+        drawChart(data.recent_telemetry);
+
+        document.getElementById('secBody').innerHTML = data.security_events.map(s => `
+          <tr>
+            <td><small>${s.created_at.slice(11,19)}</small></td>
+            <td>${s.device_id}</td>
+            <td><span class="badge warn">${s.event_type}</span></td>
+            <td>${s.summary}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="4" style="color:#94a3b8">Belum ada log keamanan.</td></tr>';
+
+        document.getElementById('aiBody').innerHTML = data.ai_analyses.map(a => `
+          <tr>
+            <td>${a.device_id}</td>
+            <td>${riskBadge(a.risk_level)}</td>
+            <td><span class="badge info">${a.recommended_action}</span><br><small>${a.human_decision}</small></td>
+            <td><small>${a.explanation}</small></td>
+          </tr>
+        `).join('') || '<tr><td colspan="4" style="color:#94a3b8">Belum ada analisis AI.</td></tr>';
+      } catch (e) {
+        document.getElementById('liveBadge').className = 'badge danger';
+        document.getElementById('liveBadge').textContent = 'DISCONNECTED';
+      }
+    }
+
+    async function triggerAi() {
+      await fetch('/api/v1/ai/analyze-sensor', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({device_id: firstDeviceId, window_minutes: 60})
+      });
+      await refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

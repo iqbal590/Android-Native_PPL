@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "author": "Muhammad Iqbal (23121025)",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay1", "top": 120, "left": 240, "attrs": {} },
+    { "type": "wokwi-led", "id": "led1", "top": 20, "left": 250, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 80, "left": 245, "attrs": { "value": "220" } },
+    { "type": "wokwi-pushbutton", "id": "btn_sw420", "top": 180, "left": -130, "attrs": { "color": "yellow", "label": "SW-420 Trigger" } },
+    { "type": "wokwi-potentiometer", "id": "pot_vibe", "top": 40, "left": -140, "attrs": { "label": "Vibration Level" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:26", "relay1:IN", "green", [ "h40", "v20" ] ],
+    [ "esp:5V", "relay1:VCC", "red", [ "h20", "v40" ] ],
+    [ "esp:GND.1", "relay1:GND", "black", [ "h30", "v40" ] ],
+    [ "esp:25", "r1:1", "orange", [ "h20" ] ],
+    [ "r1:2", "led1:A", "orange", [] ],
+    [ "led1:C", "esp:GND.2", "black", [] ],
+    [ "esp:27", "btn_sw420:1.r", "blue", [ "h-30" ] ],
+    [ "esp:GND.1", "btn_sw420:2.r", "black", [ "h-20" ] ],
+    [ "esp:34", "pot_vibe:SIG", "purple", [ "h-30" ] ],
+    [ "esp:3V3", "pot_vibe:VCC", "red", [ "h-40" ] ],
+    [ "esp:GND.1", "pot_vibe:GND", "black", [ "h-40" ] ]
+  ],
+  "dependencies": {}
+}
